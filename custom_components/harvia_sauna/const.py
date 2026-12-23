@@ -261,7 +261,7 @@ DEFAULT_PREHEAT_BUFFER_MIN = 5
 # not allowed (issue #22). A Fenix was measured heating at 10.4 kW after a
 # start from Home Assistant in exactly that state: the cloud does not check.
 CONF_START_GUARD = "start_guard"
-DEFAULT_START_GUARD = True
+DEFAULT_START_GUARD = False
 # After a start command the state is read again, so a heater that did not
 # come on is not shown as on until the next poll. Same delay as the preheat
 # verification.

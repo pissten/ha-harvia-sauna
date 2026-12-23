@@ -42,10 +42,20 @@ XENIO_DOOR_OPEN = 399374  # door open, bit 3 still set (own CX110)
 
 
 async def _prepare(
-    hass: HomeAssistant, provider: str, state: dict[str, Any]
+    hass: HomeAssistant,
+    provider: str,
+    state: dict[str, Any],
+    *,
+    guard: bool = True,
 ) -> tuple[Any, Any, Any]:
     """Set up, then let the controller report the given state."""
     entry, api = await _setup(hass, provider)
+    if guard:
+        with patch("custom_components.harvia_sauna.create_api_client", return_value=api):
+            hass.config_entries.async_update_entry(
+                entry, options={**entry.options, CONF_START_GUARD: True}
+            )
+            await hass.async_block_till_done()
     coordinator = hass.data[DOMAIN][entry.entry_id]
     api.state_overrides = dict(state)
     await coordinator.async_refresh()
@@ -112,8 +122,8 @@ ALLOWED = [
 ALLOWED_IDS = ["xenio ok", "fenix ok", "fenix no door field", "fenix reports nothing"]
 
 
-def test_default_is_on() -> None:
-    assert DEFAULT_START_GUARD is True
+def test_default_is_off() -> None:
+    assert DEFAULT_START_GUARD is False
 
 
 @pytest.mark.parametrize(
@@ -409,24 +419,24 @@ async def test_unload_cancels_the_pending_read(hass: HomeAssistant) -> None:
 
 
 async def test_option_is_offered_and_kept(hass: HomeAssistant) -> None:
-    """The options dialog shows the switch, on by default, and stores a change."""
-    entry, _, _ = await _prepare(hass, API_PROVIDER_MYHARVIA, {})
+    """The options dialog shows the switch, off by default, and stores a change."""
+    entry, _, _ = await _prepare(hass, API_PROVIDER_MYHARVIA, {}, guard=False)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     keys = {str(k): k for k in result["data_schema"].schema}
     assert CONF_START_GUARD in keys
-    assert keys[CONF_START_GUARD].default() is True
+    assert keys[CONF_START_GUARD].default() is False
 
     api = hass.data[DOMAIN][entry.entry_id].api
     with patch("custom_components.harvia_sauna.create_api_client", return_value=api):
         result = await hass.config_entries.options.async_configure(
-            result["flow_id"], user_input={CONF_START_GUARD: False}
+            result["flow_id"], user_input={CONF_START_GUARD: True}
         )
         await hass.async_block_till_done()
-    assert entry.options[CONF_START_GUARD] is False
+    assert entry.options[CONF_START_GUARD] is True
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     keys = {str(k): k for k in result["data_schema"].schema}
-    assert keys[CONF_START_GUARD].default() is False
+    assert keys[CONF_START_GUARD].default() is True
     hass.config_entries.options.async_abort(result["flow_id"])
 
 
